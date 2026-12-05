@@ -443,7 +443,7 @@ or PIC/Port         ID                    (mbps)  ID  Interface
   assert.ok(["south", "east", "west"].includes(lines.rows[0].dir));
   await go(admin, "/models");
   const photo = admin.getByRole("form", { name: "Photo for Juniper EX3400" });
-  await photo.locator("input[type=file]").setInputFiles("assets/aon-logo.png");
+  await photo.locator("input[type=file]").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpmIQAAAABJRU5ErkJggg==", "base64") });
   await photo.getByRole("button", { name: "Upload photo" }).click();
   await see(admin, "Saved.");
   await go(admin, `/sites?node=${site}`);

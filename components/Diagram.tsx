@@ -202,7 +202,7 @@ export default function Diagram(props: { siteId: number; title: string; logo: st
         fontFamily="Segoe UI, sans-serif" onPointerMove={move} onPointerUp={() => (drag.current = null)} onPointerDown={() => setSelected({})}>
         <rect width={W} height={H} fill="#fff" />
         <text x={20} y={40} fontSize={20} fontWeight={600} fill="#111">{props.title}</text>
-        <image href={props.logo} x={W - 150} y={14} width={130} height={50} preserveAspectRatio="xMaxYMin meet" />
+        {props.logo.length > 22 && <image href={props.logo} x={W - 150} y={14} width={130} height={50} preserveAspectRatio="xMaxYMin meet" />}
         <text x={W - 20} y={H - 16} textAnchor="end" fontSize={14} fill="#333">Last updated: {date || "not saved yet"}</text>
         {data.links.map((l, i) => {
           const a = data.nodes.find((b) => b.id === l.from), b = data.nodes.find((n) => n.id === l.to);

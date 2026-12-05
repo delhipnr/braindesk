@@ -76,6 +76,9 @@ PostgreSQL kahin aur install ho to `bin` ka path badal lo.
 Shape chuno > Command chuno > output paste karo > Attach output > Save diagram. Hover par visual dikhta hai. Data live nahi hai; app kisi device se connect nahi karta.
 Supported visuals: `show virtual-chassis`, `show virtual-chassis vc-port`, `show switch`, `show interfaces terse`, `show interfaces status`, aur `Name: value` lines.
 
+## Diagram logo (optional)
+Apni logo file `assets/logo.png` naam se rakho; diagram ke kone mein chhapegi. Ye folder GitHub par nahi jata.
+
 ## Checks
 Microsoft Edge chahiye. Build ke baad:
 ```powershell
