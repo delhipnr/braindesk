@@ -1,0 +1,37 @@
+{
+  "name": "braindesk",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p 3400",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p 3400",
+    "typecheck": "next typegen && tsc --noEmit",
+    "migrate": "node --env-file=.env.local scripts/migrate.mjs",
+    "verify:01": "node scripts/verify-01.mjs",
+    "verify:02": "node --env-file=.env.local scripts/verify-02.mjs",
+    "verify:03": "node scripts/verify-03.mjs",
+    "verify:all": "node --env-file=.env.local scripts/verify-all.mjs",
+    "worker": "node --env-file=.env.local scripts/worker.mjs",
+    "create-admin": "node --env-file=.env.local scripts/create-admin.mjs"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
+    "better-auth": "^1.7.29",
+    "next": "^16.5.0",
+    "nodemailer": "^7.0.13",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "playwright-core": "^1.65.2",
+    "typescript": "^5.9.3"
+  }
+}

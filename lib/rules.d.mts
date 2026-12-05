@@ -1,0 +1,22 @@
+export type Release = { id: number; vendor: string; family: string; os: string; version: string;
+  end_engineering: string | null; end_support: string | null; end_life: string | null; source: string | null; verified: string | null };
+export type Policy = { id: number; release_id: number; status: string; effective: string; actor: string };
+export type Pilot = { release_id: number; site_id: number | null; device_id: number | null };
+export type Catalog = { releases: Release[]; policies: Policy[]; pilots: Pilot[] };
+type Scope = { vendor: string; family: string; os: string };
+type Versioned = Scope & { version: string };
+export const TZ: string;
+export function now(): Date;
+export function today(): string;
+export function scopeKey(r: Scope): string;
+export function releaseKey(r: Versioned): string;
+export function label(r: Versioned): string;
+export function loadCatalog(db: unknown): Promise<Catalog>;
+export function standardFor(c: Catalog, scope: string, date: string): Release | null | undefined;
+export function statusOf(c: Catalog, r: Release, date: string): string;
+export const STATUS: Record<string, string>;
+export function assess(c: Catalog, device: Versioned & { id: number; site_id: number; observed_at: unknown }, date?: string):
+  { outdated: boolean; mismatch: boolean; pilot: boolean; unknown: boolean; reasons: string[]; expected: string };
+export function evaluateMilestones(db: unknown): Promise<number>;
+export function refreshDiscoveryTasks(db: unknown): Promise<void>;
+export function importObservations(client: unknown, rows: unknown, canUse: (siteId: number) => boolean): Promise<number>;
