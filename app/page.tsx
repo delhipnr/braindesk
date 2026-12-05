@@ -1,3 +1,4 @@
+import Overview from "@/components/Overview";
 import Public from "@/components/Public";
 import LoginForm from "@/components/LoginForm";
 import UserShell from "@/components/UserShell";
@@ -16,6 +17,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
         <section className="panel">
           <h2>Welcome, {user.name}</h2>
           <p>{roleSentence(user.role)}. Start at <a href="/work">My Desk</a>.</p>
+          <Overview user={user} />
         </section>
       </UserShell>
     );

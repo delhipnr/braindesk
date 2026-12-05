@@ -10,7 +10,7 @@ import { tree, type Node } from "@/lib/sites";
 
 export default async function UserShell({ user, title, msg, children }: { user: User; title: string; msg?: string; children: ReactNode }) {
   const nav = [{ label: "My Desk", href: "/work" }, { label: "Work Queue", href: "/work?tab=unassigned" },
-    { label: "Sites", href: "/sites" }, { label: "Inventory", href: "/inventory" }, { label: "Views", href: "/views" }];
+    { label: "Sites", href: "/sites" }, { label: "Inventory", href: "/inventory" }, { label: "Models", href: "/models" }, { label: "Views", href: "/views" }];
   if (can(user.role, "work.write")) nav.push({ label: "Discovery", href: "/discovery" });
   if (can(user.role, "users.manage")) nav.push({ label: "Admin: Users", href: "/admin/users" },
     { label: "Access Requests", href: "/admin/requests" }, { label: "Lifecycle Versions", href: "/admin/lifecycle" }, { label: "Dev mail", href: "/admin/mail" });

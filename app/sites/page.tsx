@@ -44,6 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
   const drawing = site ? (await db().query("SELECT data, updated_on::text AS date FROM site_diagram WHERE site_id=$1", [site.id])).rows[0] : null;
   const logo = site ? `data:image/png;base64,${(await readFile("assets/aon-logo.png")).toString("base64")}` : "";
   const editable = can(user.role, "work.write");
+  const models = site ? (await db().query("SELECT id, vendor, model, photo FROM device_model ORDER BY vendor, model")).rows : [];
 
   return (
     <UserShell user={user} title={node?.name ?? "Sites"} msg={q.msg}>
@@ -116,7 +117,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
             {site.address && <p>{[site.address, site.city, site.state].filter(Boolean).join(", ")}</p>}
             <h2>Network diagram</h2>
             <Diagram key={site.id} siteId={site.id} title={path(all, site.id).map((p) => p.name).join(" / ")} logo={logo} editable={editable}
-              devices={devices as unknown as Item[]} saved={drawing?.data} savedDate={drawing?.date ?? ""} />
+              devices={devices as unknown as Item[]} models={models} saved={drawing?.data} savedDate={drawing?.date ?? ""} />
           </>}
           {node?.type === "site" && sites.length === 1 && <>
             <h2>Manifest and device inventory</h2>

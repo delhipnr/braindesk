@@ -3,14 +3,16 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { saveDiagram } from "@/app/actions-sites";
 import { commandsFor, parse } from "@/lib/devstats";
+import { DIRECTIONS, guessDirection, vendorsFor, type Direction } from "@/lib/diagram";
 import { CATEGORIES } from "@/lib/inventory";
 import DeviceIcon from "./DeviceIcon";
 import StatsCard from "./StatsCard";
 
 type Stats = Record<string, { output: string; at: string }>; // keyed by command
-type Box = { id: number; x: number; y: number; label: string; kind: string; stats?: Stats };
+type Box = { id: number; x: number; y: number; label: string; kind: string; stats?: Stats; model?: number };
 export type Item = { hostname: string; category: string; vendor: string; model: string; serial: string; ip: string; os: string; version: string };
-type Link = { from: number; to: number; label: string };
+type Link = { from: number; to: number; label: string; dir?: Direction };
+export type Model = { id: number; vendor: string; model: string; photo: string | null };
 type Data = { nodes: Box[]; links: Link[] };
 
 const W = 1200, H = 750, BW = 120, BH = 100;
@@ -18,7 +20,7 @@ const KINDS = [...CATEGORIES.filter((c) => c !== "Other"), "Virtual chassis", "C
   "MPLS", "Internet / Cloud", "Cloud", "Other", "Text"];
 const today = () => new Date().toLocaleDateString("en-CA");
 
-export default function Diagram(props: { siteId: number; title: string; logo: string; editable: boolean; devices: Item[]; saved?: Data; savedDate: string }) {
+export default function Diagram(props: { siteId: number; title: string; logo: string; editable: boolean; devices: Item[]; models: Model[]; saved?: Data; savedDate: string }) {
   const [data, setData] = useState<Data>(props.saved ?? { nodes: [], links: [] });
   const [date, setDate] = useState(props.savedDate);
   const [manual, setManual] = useState(false);
@@ -76,7 +78,7 @@ export default function Diagram(props: { siteId: number; title: string; logo: st
     e.stopPropagation();
     if (connecting !== null) {
       if (!connecting) setConnecting(box.id);
-      else if (connecting !== box.id) { remember(data); change({ ...data, links: [...data.links, { from: connecting, to: box.id, label: "" }] }); setConnecting(null); }
+      else if (connecting !== box.id) { remember(data); change({ ...data, links: [...data.links, { from: connecting, to: box.id, label: "", dir: guessDirection(data.nodes.find((b) => b.id === connecting)!, box) }] }); setConnecting(null); }
       return;
     }
     const p = point(e);
@@ -110,6 +112,11 @@ export default function Diagram(props: { siteId: number; title: string; logo: st
       : { ...data, links: data.links.filter((l) => l !== link) });
     setSelected({});
   }
+  const vendors = box ? vendorsFor(box.kind) : undefined;
+  const choices = vendors ? props.models.filter((m) => vendors.includes(m.vendor)) : [];
+  const modelOf = (b: Box) => props.models.find((m) => m.id === b.model);
+  const setModel = (model?: number) => { remember(data); change({ ...data, nodes: data.nodes.map((b) => b === box ? { ...b, model } : b) }); };
+  const setDirection = (dir: Direction) => { remember(data); change({ ...data, links: data.links.map((l) => l === link ? { ...l, dir } : l) }); };
   const commands = box ? commandsFor(box.kind) : [];
   const chosen = commands.includes(command) ? command : commands[0];
   function keepOutput() {
@@ -163,6 +170,15 @@ export default function Diagram(props: { siteId: number; title: string; logo: st
             {connecting === null ? "Connect" : "Cancel connect"}</button>
           {(box || link) && <>
             <label>Label <input value={(box ?? link)!.label} maxLength={40} onFocus={() => remember(data)} onChange={(e) => rename(e.target.value)} /></label>
+            {box && vendors && (
+              <label>Which model? <select value={box.model ?? ""} onChange={(e) => setModel(Number(e.target.value) || undefined)}>
+                <option value="">Choose model…</option>{choices.map((m) => <option key={m.id} value={m.id}>{m.vendor} {m.model}{m.photo ? " (photo)" : ""}</option>)}</select>
+                <a href="/models">Add model or photo</a></label>
+            )}
+            {link && (
+              <label>Connectivity <select value={link.dir ?? ""} onChange={(e) => setDirection(e.target.value as Direction)}>
+                <option value="" disabled>Choose…</option>{Object.entries(DIRECTIONS).map(([k, d]) => <option key={k} value={k}>{d.label}</option>)}</select></label>
+            )}
             <button onClick={remove}>Delete</button>
           </>}
           <label>Last updated <input type="date" value={date} onChange={(e) => { setDate(e.target.value); setManual(true); setMessage("Unsaved changes"); }} /></label>
@@ -195,11 +211,15 @@ export default function Diagram(props: { siteId: number; title: string; logo: st
           return (
             <g key={i} onPointerDown={(e) => { e.stopPropagation(); if (props.editable) setSelected({ link: i }); }}>
               <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={14} />
-              <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={selected.link === i ? "#eb0017" : "#555"} strokeWidth={2} />
+              <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={selected.link === i ? "#eb0017" : l.dir ? DIRECTIONS[l.dir].color : "#555"} strokeWidth={selected.link === i ? 4 : 2.5} />
+              <line className="flow" x1={x1} y1={y1} x2={x2} y2={y2} stroke="#fff" strokeWidth={1.5} strokeDasharray="3 13" />
               <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 6} textAnchor="middle" fontSize={12} fill="#222">{l.label}</text>
             </g>
           );
         })}
+        {Object.entries(DIRECTIONS).map(([key, d], i) => (
+          <g key={key} transform={`translate(20,${H - 70 + i * 17})`}><rect width={22} height={4} y={-5} fill={d.color} /><text x={30} fontSize={11} fill="#333">{d.label}</text></g>
+        ))}
         {data.nodes.map((b) => {
           const marked = selected.box === b.id || connecting === b.id;
           const states = Object.entries(b.stats ?? {}).flatMap(([c, v]) => { const p = parse(c, v.output); return [...(p.units), ...(c.includes("vc-port") ? p.ports : [])]; });
@@ -207,7 +227,10 @@ export default function Diagram(props: { siteId: number; title: string; logo: st
             <g key={b.id} data-node={b.label} transform={`translate(${b.x},${b.y})`} onPointerDown={(e) => down(e, b)}
               onPointerEnter={(e) => show(e, b.id)} onPointerLeave={() => setHover(null)} style={{ cursor: props.editable ? "move" : "default" }}>
               <rect width={BW} height={BH} rx={8} fill="transparent" stroke={marked ? "#eb0017" : "none"} strokeWidth={1.5} />
-              {b.kind !== "Text" && <g transform="translate(10,4)"><DeviceIcon kind={b.kind} /></g>}
+              {b.kind !== "Text" && (modelOf(b)?.photo
+                ? <><rect x={6} y={6} width={BW - 12} height={68} rx={6} fill="#fff" stroke="#d9d9d9" /><image href={modelOf(b)!.photo!} x={10} y={10} width={BW - 20} height={60} /></>
+                : <g transform="translate(10,4)"><DeviceIcon kind={b.kind} /></g>)}
+              {modelOf(b) && <text x={BW / 2} y={BH + 6} textAnchor="middle" fontSize={11} fill="#556">{modelOf(b)!.model}</text>}
               <text x={BW / 2} y={b.kind === "Text" ? BH / 2 : BH - 8} textAnchor="middle" fontSize={13} fontWeight={600} fill="#111">{b.label}</text>
               {states.length > 0 && <circle cx={BW - 10} cy={10} r={6} fill={states.every((x) => x.ok) ? "#16a34a" : "#dc2626"} />}
             </g>

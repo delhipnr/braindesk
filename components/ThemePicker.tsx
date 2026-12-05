@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { DEFAULT, readWeather, THEMES, type Preference } from "@/lib/theme";
 
-const KEY = "bd_theme"; // saved on this device only
+const KEY = "bd_theme_v2"; // saved on this device only
 const REFRESH_MS = 15 * 60 * 1000;
 
 export default function ThemePicker() {

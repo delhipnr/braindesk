@@ -428,6 +428,7 @@ or PIC/Port         ID                    (mbps)  ID  Interface
   await card.getByText("Member 1 · Backup").waitFor();
   await card.getByText("1 up, 1 not up").waitFor();
   await admin.screenshot({ path: "verify-output/hover.png" });
+  // 13: model photo, link direction, live home
   await admin.getByLabel("Last updated").fill("2026-11-30");
   await click(admin, "Save diagram");
   await see(admin, "Saved.");
@@ -438,6 +439,22 @@ or PIC/Port         ID                    (mbps)  ID  Interface
   await admin.locator("svg.diagram").screenshot({ path: "verify-output/diagram-svg.png" });
   const [file] = await Promise.all([admin.waitForEvent("download"), click(admin, "Download PNG")]);
   assert.match(file.suggestedFilename(), /diagram-site-/);
+  const lines = await db.query("SELECT data->'links'->0->>'dir' AS dir FROM site_diagram WHERE site_id=$1", [site]);
+  assert.ok(["south", "east", "west"].includes(lines.rows[0].dir));
+  await go(admin, "/models");
+  const photo = admin.getByRole("form", { name: "Photo for Juniper EX3400" });
+  await photo.locator("input[type=file]").setInputFiles("assets/aon-logo.png");
+  await photo.getByRole("button", { name: "Upload photo" }).click();
+  await see(admin, "Saved.");
+  await go(admin, `/sites?node=${site}`);
+  await admin.getByLabel("Shape").selectOption("Juniper switch");
+  await click(admin, "Add shape");
+  await admin.getByLabel("Which model?").selectOption({ label: "Juniper EX3400 (photo)" });
+  assert.equal(await admin.locator('svg.diagram [data-node="Juniper switch"] image').count(), 1);
+  await go(admin, "/");
+  await see(admin, "Live · updated");
+  await admin.screenshot({ path: "verify-output/home.png" });
+  console.log("PASS 13 link direction, model photo, live home");
   console.log("PASS 12 sidebar add/rename, address, inventory, diagram, date, download");
 } finally {
   await browser.close();

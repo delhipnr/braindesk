@@ -31,6 +31,7 @@ function Cloud({ color, text }: { color: string; text: string }) {
 
 const flat: Record<string, [string, string]> = { // 1U boxes: colour, front text
   "Cisco switch": ["#0b7fab", "CISCO"], "Juniper switch": ["#3f7d3a", "JUNIPER"], "VeloCloud SD-WAN edge": ["#5b4bb7", "SD-WAN"],
+  "Arista switch": ["#1d5fa7", "ARISTA"], "Arista SD-WAN edge": ["#1d5fa7", "SD-WAN"],
   "F5 load balancer": ["#b3202a", "F5 LB"], "Broadcom Avi controller": ["#a8321f", "AVI"], Infoblox: ["#2e8b57", "DNS/DHCP"], Other: ["#64748b", ""],
 };
 

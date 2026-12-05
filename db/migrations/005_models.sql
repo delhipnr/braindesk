@@ -1,0 +1,40 @@
+CREATE TABLE device_model (
+  id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  vendor text NOT NULL, family text NOT NULL DEFAULT '', model text NOT NULL,
+  photo text, -- data URL of an uploaded picture
+  UNIQUE (vendor, model)
+);
+-- Starting list only; add or correct models on the Model library page.
+INSERT INTO device_model (vendor, family, model) VALUES
+('Juniper','EX','EX2300'),
+('Juniper','EX','EX3400'),
+('Juniper','EX','EX4100'),
+('Juniper','EX','EX4300'),
+('Juniper','EX','EX4400'),
+('Juniper','EX','EX4650'),
+('Juniper','QFX','QFX5120'),
+('Juniper','SRX','SRX345'),
+('Juniper','SRX','SRX1500'),
+('Cisco','Catalyst','Catalyst 9200'),
+('Cisco','Catalyst','Catalyst 9300'),
+('Cisco','Catalyst','Catalyst 9500'),
+('Cisco','Router','ISR 4331'),
+('Cisco','Router','Catalyst 8300'),
+('Arista','Switch','720XP'),
+('Arista','Switch','7050X3'),
+('Arista','Switch','7280R3'),
+('VMware / Broadcom','VeloCloud Edge','Edge 510'),
+('VMware / Broadcom','VeloCloud Edge','Edge 620'),
+('VMware / Broadcom','VeloCloud Edge','Edge 640'),
+('VMware / Broadcom','VeloCloud Edge','Edge 680'),
+('HP','LaserJet','LaserJet Enterprise M507'),
+('HP','LaserJet','Color LaserJet M554'),
+('Xerox','VersaLink','VersaLink C405'),
+('Xerox','VersaLink','VersaLink B605'),
+('APC','Smart-UPS','Smart-UPS SRT 3000'),
+('APC','Smart-UPS','Smart-UPS 1500'),
+('Eaton','UPS','9PX 3000'),
+('F5','BIG-IP','i2600'),
+('F5','BIG-IP','i4600'),
+('Infoblox','Trinzic','TE-926'),
+('Infoblox','Trinzic','TE-1516');

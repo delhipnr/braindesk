@@ -21,7 +21,7 @@ export default function AppShell({
   return (
     <div className="shell">
       <header className="navbar">
-        <strong className="brand">BrainDesk</strong>
+        <a href="/" className="brand"><strong>BrainDesk</strong></a>
         <nav aria-label="Main navigation">
           {nav.map((link) => (
             <a key={link.href} href={link.href}>{link.label}</a>

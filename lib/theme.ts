@@ -1,6 +1,6 @@
 // Themes and weather. Weather: Open-Meteo (https://open-meteo.com/en/docs), no API key.
 // Only the city name typed by the user leaves the device.
-export const THEMES = { universe: "Universe", ocean: "Ocean", nature: "Nature" } as const;
+export const THEMES = { horizon: "Horizon", universe: "Universe", ocean: "Ocean", nature: "Nature" } as const;
 export type Theme = keyof typeof THEMES;
 export type Preference = {
   mode: Theme | "auto";
@@ -9,7 +9,7 @@ export type Preference = {
   weather: string; // last good reading
   updatedAt: string; // ISO time of that reading
 };
-export const DEFAULT: Preference = { mode: "universe", city: "", theme: "universe", weather: "", updatedAt: "" };
+export const DEFAULT: Preference = { mode: "horizon", city: "", theme: "horizon", weather: "", updatedAt: "" };
 
 // WMO weather codes: drizzle, rain, showers, thunderstorm.
 const isRain = (code: number) => (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95;
