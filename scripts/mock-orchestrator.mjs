@@ -27,6 +27,17 @@ export function startMock({ username, password }) {
       if (!(req.headers.cookie ?? "").includes("velocloud.session=abc")) return send(401, {});
       if (req.url === "/portal/rest/enterprise/getEnterpriseEdges") return send(200, edges.map((e) => ({ ...e, softwareVersion: state.version })));
       if (req.url === "/portal/rest/edge/getEdgeConfigurationStack") return json.edgeId === 13 ? send(403, { error: "privilege" }) : send(200, stack(json.edgeId));
+      if (req.url.startsWith("/portal/rest/metrics/") || req.url === "/portal/rest/edge/getEdge") {
+        if (json.id !== 11) return send(403, { error: { message: "user does not have privilege [READ:EDGE]" } });
+        const kind = req.url.split("/").pop();
+        state.metricCalls = (state.metricCalls ?? 0) + 1;
+        if (kind === "getEdgeStatusMetrics") return send(200, { cpuPct: 12 + state.metricCalls, memoryPct: 40, flowCount: 321, tunnelCount: 7, handoffQueueDrops: 0 });
+        if (kind === "getEdgeLinkMetrics") return send(200, [{ link: { interface: "GE1", displayName: "SAMPLE-ISP" }, bytesTx: 1000, bytesRx: 2000, bpsOfBestPathTx: 5e6, speed: "1000", duplex: "FULL", errors: 2 }]);
+        if (kind === "getEdgeDeviceMetrics") return send(200, [{ name: "SAMPLE-PC-1", sourceMac: "aa:bb:cc:00:00:01", bytesTx: 9000, bytesRx: 30000 }, { name: "SAMPLE-PC-2", bytesTx: 10, bytesRx: 20 }]);
+        if (kind === "getEdgeAppMetrics") return send(200, [{ name: "SAMPLE-App", bytesTx: 5, bytesRx: 6 }]);
+        if (kind === "getEdge") return send(200, { id: 11, links: [{ interface: "GE1", duplex: "FULL", speed: 1000 }] });
+        return send(200, []);
+      }
       send(404, {});
     });
   });

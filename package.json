@@ -15,6 +15,7 @@
     "worker": "node --env-file=.env.local scripts/worker.mjs",
     "create-admin": "node --env-file=.env.local scripts/create-admin.mjs",
     "create-root": "node --env-file=.env.local scripts/create-admin.mjs --root",
+    "test:collectors": "node --env-file=.env.local scripts/test-collectors.mjs",
     "fetch:once": "node --env-file=.env.local scripts/worker.mjs --once"
   },
   "dependencies": {

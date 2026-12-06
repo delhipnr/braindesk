@@ -54,3 +54,16 @@ Microsoft Edge chahiye. Build ke baad:
 npm run verify:all
 ```
 Isme ek nakli (SAMPLE) orchestrator `scripts/mock-orchestrator.mjs` bhi chalta hai; asli orchestrator se kuch nahi judta.
+
+
+## Live telemetry, Mist and virtual chassis
+
+- **Profiles** (menu *Orchestrators*) can be **VeloCloud** or **Juniper Mist**. For Mist enter the organization id as username and the API token as password
+  (stored encrypted, never shown). Behind a corporate proxy untick "Check TLS certificate" or give a CA bundle path.
+- **Live telemetry every N seconds** (minimum 5, 0 = off) keeps one collector running per profile. VeloCloud: CPU/memory/flows/tunnels, link metrics
+  (bytes, errors, speed, duplex when the API returns them), top talkers, top apps, flows and the raw edge record for up to "Max edges polled" edges
+  (the *Watch* list, or the first connected ones). Mist: health of every device and every port (up, speed, duplex, errors, bps) in one call per cycle.
+  Everything lands in the `telemetry` table; the latest raw answer of every API call in `api_snapshot`. View it under *Telemetry*; CSV: `/api/export?what=telemetry&hours=24`.
+- Data older than `telemetry_days` (table `app_setting`, default 30) is removed hourly. Debug lines of every call are printed in the window running `start.ps1`.
+- A Mist **virtual chassis** is one device with several physical members (table `device_member`, shown under Inventory > Discovered data).
+- Check: `npm run test:collectors` (uses SAMPLE mock servers, removes its own test rows).
