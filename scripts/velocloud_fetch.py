@@ -51,7 +51,11 @@ def post(path, payload, tries=3):
                 return data
         except urllib.error.HTTPError as error:
             last = f"HTTP {error.code}"
-            dbg(f"  <- {last} for {name} in {time.time() - started:.1f}s")
+            try:
+                detail = error.read().decode("utf-8", "replace")[:300].replace(chr(10), " ")
+            except Exception:
+                detail = ""
+            dbg(f"  <- {last} for {name} in {time.time() - started:.1f}s; server said: {detail}")
             if error.code in (400, 401, 403, 404):
                 break
         except (urllib.error.URLError, TimeoutError, OSError) as error:
