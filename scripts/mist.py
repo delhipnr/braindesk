@@ -7,6 +7,7 @@
 Environment: MIST_BASE (default https://api.mist.com/api/v1), ORG_ID, MIST_TOKEN, MIST_VERIFY (1/0), MIST_CA (path to a CA bundle), STREAM_SEC.
 Progress goes to stderr and never contains the token.
 """
+import concurrent.futures as cf
 import json
 import os
 import sys
@@ -21,7 +22,18 @@ ORG = os.environ.get("ORG_ID", "")
 TOKEN = os.environ.get("MIST_TOKEN", "")
 EVERY = max(5, int(os.environ.get("STREAM_SEC", "5")))
 client = Http(BASE, {"Authorization": f"Token {TOKEN}"}, verify=os.environ.get("MIST_VERIFY", "1") != "0", ca_file=os.environ.get("MIST_CA", ""))
+WATCH = [w.strip().lower() for w in os.environ.get("MIST_WATCH", "").split(",") if w.strip()]
+LIMIT = max(1, min(100, int(os.environ.get("MIST_LIMIT", "10"))))
 raw_at = {}
+
+
+def chosen(rows):
+    """Which devices get live samples: the Watch list, or else the first connected switches and gateways (never the whole org: that is millions of rows a day)."""
+    if WATCH:
+        picked = [r for r in rows if (r.get("name") or "").lower() in WATCH or (r.get("mac") or "").lower() in WATCH]
+    else:
+        picked = sorted([r for r in rows if r.get("type") in ("switch", "gateway") and r.get("status") == "connected"], key=lambda r: r.get("name") or "")
+    return picked[:LIMIT]
 
 
 def paged(path, params, pages=12, quiet=False):
@@ -86,9 +98,16 @@ def inventory():
     return rows
 
 
-def ports():
-    rows, status, error = paged(f"/orgs/{ORG}/stats/ports/search", {}, pages=6, quiet=True)
-    return rows, status
+def ports(macs):
+    def one(mac):
+        rows, status, _ = paged(f"/orgs/{ORG}/stats/ports/search", {"mac": mac}, pages=2, quiet=True)
+        return [r for r in rows if (r.get("mac") or "").lower() in ("", mac.lower())], status
+    out, worst = [], 200
+    with cf.ThreadPoolExecutor(6) as pool:
+        for rows, status in pool.map(one, macs):
+            out += rows
+            worst = status if status != 200 else worst
+    return out, worst
 
 
 def once():
@@ -124,12 +143,13 @@ def stream():
             if time.time() - raw_at.get("devices", 0) >= 60:
                 raw_at["devices"] = time.time()
                 emit({"snapshot": f"orgs/ORG/stats/devices", "http": 200, "payload": trim(rows, 5)})
+            rows = chosen(rows)
+            dbg(f"cycle {cycle}: sampling {len(rows)} chosen devices: " + ", ".join((r.get("name") or "?") for r in rows[:6]) + (" ..." if len(rows) > 6 else ""))
             for r in rows:
                 key = r.get("mac") or r.get("id")
                 emit({"device": key, "name": r.get("name") or key, "kind": "health", "ts": ts, "metrics": flatten({k: v for k, v in r.items() if k not in ("module_stat", "if_stat", "clients")}),
                       "items": [flatten(m) for m in (r.get("module_stat") or [])[:16] if isinstance(m, dict)]})
-            dbg(f"cycle {cycle}: health of {len(rows)} devices")
-        prow, pstatus = ports()
+        prow, pstatus = ports([r.get("mac") for r in rows if r.get("mac") and r.get("type") == "switch"])
         if pstatus == 200:
             grouped = {}
             for p in prow:

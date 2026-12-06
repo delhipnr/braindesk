@@ -15,8 +15,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
     return (
       <UserShell user={user} title="Home" msg={msg}>
         <section className="panel">
-          <h2>Welcome, {user.name}</h2>
-          <p>{roleSentence(user.role)}. Start at <a href="/work">My Desk</a>.</p>
+          <div className="hello"><div><h2>Welcome back, {user.name}</h2>
+            <p className="note">{roleSentence(user.role)} · {new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p></div>
+            <div className="quick"><a className="btn" href="/inventory">Inventory</a><a className="btn ghost" href="/work">My Desk</a><a className="btn ghost" href="/telemetry">Telemetry</a></div></div>
           <Overview user={user} />
         </section>
       </UserShell>
