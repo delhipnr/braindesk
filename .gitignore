@@ -9,3 +9,5 @@ verify-output/
 assets/
 .root-credentials*
 *.dump
+__pycache__/
+*.pyc
