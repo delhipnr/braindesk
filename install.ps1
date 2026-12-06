@@ -18,7 +18,12 @@ function Need($command, $wingetId, $label) {
     Refresh-Path
     if (-not (Get-Command $command -ErrorAction SilentlyContinue)) { throw "$label was installed but is not on PATH yet. Close this window, open a new one and run the command again." }
 }
-function Run($label, [scriptblock]$command) { & $command; if ($LASTEXITCODE -ne 0) { throw "$label failed." } }
+function Run($label, [scriptblock]$command) { # git and npm print progress on stderr; that is not an error
+    $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    & $command
+    $code = $LASTEXITCODE; $ErrorActionPreference = $old
+    if ($code -ne 0) { throw "$label failed." }
+}
 
 Step 'Tools (Git, Node.js, Python)'
 Need git 'Git.Git' 'Git'
