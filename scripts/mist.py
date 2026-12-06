@@ -126,6 +126,27 @@ def once():
     return 0
 
 
+picked = {"at": 0, "macs": []}
+
+
+def refresh_rows():
+    """Full org listing only now and then (it is several MB); between those, ask for the chosen devices one by one."""
+    if picked["macs"] and time.time() - picked["at"] < 300:
+        def one(mac):
+            rows, status, _ = paged(f"/orgs/{ORG}/stats/devices", {"mac": mac, "type": "all"}, pages=1, quiet=True)
+            return [r for r in rows if (r.get("mac") or "").lower() == mac.lower()], status
+        with cf.ThreadPoolExecutor(6) as pool:
+            got = list(pool.map(one, picked["macs"]))
+        if all(status == 200 and rows for rows, status in got):
+            return [r for rows, _ in got for r in rows], 200, ""
+        dbg("asking for the chosen devices one by one did not work; reading the whole list instead")
+    rows, status, error = devices(False)
+    if status == 200:
+        picked["macs"] = [r["mac"] for r in chosen(rows) if r.get("mac")]
+        picked["at"] = time.time()
+    return rows, status, error
+
+
 def stream():
     dbg(f"streaming Mist org health every {EVERY}s")
     cycle = 0
@@ -133,7 +154,7 @@ def stream():
         started = time.time()
         cycle += 1
         ts = datetime.now(timezone.utc).isoformat()
-        rows, status, error = devices(False)
+        rows, status, error = refresh_rows()
         if status in (401, 403):
             say(f"ERROR Mist refused the token (HTTP {status}).")
             return 1
