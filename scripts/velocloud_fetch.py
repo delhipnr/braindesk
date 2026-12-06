@@ -10,6 +10,7 @@ import http.cookiejar
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -26,33 +27,49 @@ def say(*parts):
     print(*parts, file=sys.stderr, flush=True)
 
 
+def dbg(*parts):
+    """Progress line (stderr). Never pass credentials, cookie values or response bodies here."""
+    say("[py " + time.strftime("%H:%M:%S") + "]", *parts)
+
+
 def post(path, payload, tries=3):
     """POST JSON and return parsed JSON. Raises RuntimeError with a short, safe message."""
     request = urllib.request.Request(
         ORCH_URL + path, data=json.dumps(payload).encode(), method="POST",
         headers={"Content-Type": "application/json", "Accept": "application/json"})
     last = "unknown error"
-    for _ in range(tries):
+    name = path.rsplit("/", 1)[-1]
+    for attempt in range(1, tries + 1):
+        started = time.time()
+        dbg(f"POST {path} (try {attempt}/{tries})")
         try:
             with opener.open(request, timeout=60) as response:
                 body = response.read().decode("utf-8", "replace")
-                return json.loads(body) if body.strip() else {}
+                data = json.loads(body) if body.strip() else {}
+                shape = f"list of {len(data)}" if isinstance(data, list) else f"object with {len(data)} keys" if isinstance(data, dict) else type(data).__name__
+                dbg(f"  <- HTTP {response.status}, {len(body)} bytes of JSON ({shape}) in {time.time() - started:.1f}s")
+                return data
         except urllib.error.HTTPError as error:
             last = f"HTTP {error.code}"
+            dbg(f"  <- {last} for {name} in {time.time() - started:.1f}s")
             if error.code in (400, 401, 403, 404):
                 break
         except (urllib.error.URLError, TimeoutError, OSError) as error:
             last = f"connection problem ({type(error).__name__})"
+            dbg(f"  <- {last} for {name}")
         except ValueError:
             last = "response was not JSON"
+            dbg(f"  <- {last} for {name}")
             break
-    raise RuntimeError(f"{path.rsplit('/', 1)[-1]}: {last}")
+    raise RuntimeError(f"{name}: {last}")
 
 
 def login():
+    dbg(f"authenticating to {ORCH_URL} as user '{USERNAME1}'")
     post("/portal/rest/login/enterpriseLogin", {"username": USERNAME1, "password": PASSWORD1}, tries=1)
     if not any("session" in cookie.name.lower() for cookie in jar):
         raise RuntimeError("Login failed: no session was started. Check the username and password.")
+    dbg("authenticated: session cookie received (" + ", ".join(sorted(c.name for c in jar)) + ")")
 
 
 def find_module(modules, name):
@@ -100,19 +117,23 @@ def describe(edge):
 
 def with_addresses(edge):
     out = describe(edge)
+    dbg(f"fetching edge {out['id']} '{out['name']}' ({out['model'] or 'model ?'}, {out['state'] or 'state ?'})")
     try:
         out["interfaces"] = addresses(post("/portal/rest/edge/getEdgeConfigurationStack", {"edgeId": out["id"]}))
+        dbg(f"edge {out['id']} '{out['name']}': {len(out['interfaces'])} addresses parsed")
     except RuntimeError as error:
         out["address_error"] = str(error)
+        dbg(f"edge {out['id']} '{out['name']}': address read failed - {error}")
     return out
 
 
 def main():
     if not (ORCH_URL and USERNAME1 and PASSWORD1):
-        say("Missing ORCH_URL, USERNAME1 or PASSWORD1.")
+        say("ERROR Missing ORCH_URL, USERNAME1 or PASSWORD1.")
         return 2
     try:
         login()
+        dbg("requesting the edge list")
         edges = post("/portal/rest/enterprise/getEnterpriseEdges", {})
         if not isinstance(edges, list):
             raise RuntimeError("getEnterpriseEdges did not return a list (the account may lack permission).")
@@ -121,11 +142,13 @@ def main():
         with cf.ThreadPoolExecutor(WORKERS) as pool:
             result = list(pool.map(with_addresses, edges))
     except RuntimeError as error:
-        say(str(error))
+        say("ERROR " + str(error))
         return 1
     failed = sum(1 for e in result if e["address_error"])
-    say(f"done: {len(result)} edges, {failed} without address data")
-    json.dump({"edges": result}, sys.stdout)
+    dbg(f"done: {len(result)} edges, {failed} without address data")
+    out = json.dumps({"edges": result})
+    dbg(f"JSON result ready: {len(out)} bytes sent to BrainDesk for saving")
+    sys.stdout.write(out)
     return 0
 
 
