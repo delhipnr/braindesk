@@ -6,7 +6,7 @@ import { hashPassword, insertAccount } from "@/lib/accounts.mjs";
 import { db } from "@/lib/db";
 import { back, guard, num, text } from "@/lib/guard";
 import { sendLink } from "@/lib/mail";
-import { ROLES } from "@/lib/roles";
+import { can, isPrivileged, ROLES } from "@/lib/roles";
 
 const PAGE = "/admin/requests";
 
@@ -17,6 +17,7 @@ export async function decideRequest(form: FormData) {
   const role = text(form, "role");
   const username = text(form, "username", 30);
   const reason = text(form, "decline_reason");
+  if (approve && isPrivileged(role) && !can(admin.role, "admins.manage")) back(PAGE, "Only the Root user can approve an Administrator.");
   if (approve && (!Object.hasOwn(ROLES, role) || !/^[a-zA-Z0-9_.]{3,30}$/.test(username))) back(PAGE, "Choose a role and a username.");
   if (!approve && !reason) back(PAGE, "Give a reason to decline.");
   const client = await db().connect();
@@ -57,6 +58,8 @@ export async function resetPassword(form: FormData) {
   const admin = await guard("users.manage");
   const password = String(form.get("password") ?? "");
   if (password.length < 12 || password.length > 128) back("/admin/users", "Temporary password: 12-128 characters.");
+  const target = (await db().query(`SELECT role FROM "user" WHERE id=$1`, [text(form, "id")])).rows[0];
+  if (target && isPrivileged(target.role) && !can(admin.role, "admins.manage")) back("/admin/users", "Only the Root user can reset an Administrator's password.");
   const row = (await db().query(`UPDATE "user" SET must_reset=true, "emailVerified"=true WHERE id=$1 RETURNING id, username`, [text(form, "id")])).rows[0];
   if (row) {
     await db().query(`UPDATE account SET password=$2, "updatedAt"=now() WHERE "userId"=$1 AND "providerId"='credential'`, [row.id, await hashPassword(password)]);

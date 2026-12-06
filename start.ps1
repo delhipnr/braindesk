@@ -1,5 +1,5 @@
 # BrainDesk startup (Windows). Safe to run again and again.
-#   .\start.ps1                  install if needed, migrate, build, serve http://127.0.0.1:3400
+#   .\start.ps1                  install if needed, migrate, build, serve on the first free port from 3400 (127.0.0.1 only)
 #   .\start.ps1 -DbFailureTest   after a normal build: second copy on port 3401 with a dead database address
 param([switch]$DbFailureTest)
 $ErrorActionPreference = 'Stop'
@@ -26,7 +26,10 @@ if ($DbFailureTest) {
     return
 }
 
-Assert-PortFree 3400
+# First free port from 3400 up (3400 is used when nothing else has it).
+$Port = 3400
+while (Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue) { $Port++ }
+if (-not (Get-Command python -ErrorAction SilentlyContinue)) { Write-Warning 'Python not found: orchestrator fetching will not work until it is installed (python.org).' }
 if (-not (Test-Path .env.local)) { throw 'Missing .env.local. Copy .env.example and set DATABASE_URL.' }
 if (-not (Select-String -Path .env.local -Pattern '^BETTER_AUTH_SECRET=' -Quiet)) {
     $bytes = New-Object byte[] 32
@@ -38,7 +41,7 @@ if ($pgService -and $pgService.Status -ne 'Running') { Write-Warning "$($pgServi
 if (-not (Test-Path node_modules)) { Invoke-Step { npm ci --no-audit --no-fund } }
 Invoke-Step { npm run migrate }
 Invoke-Step { npm run build }
-Write-Host 'BrainDesk: http://127.0.0.1:3400  (Ctrl+C to stop)'
+Write-Host "BrainDesk: http://127.0.0.1:$Port  (Ctrl+C to stop)"
 # Scheduled checks run beside the web app and stop with it.
 $worker = Start-Process node -ArgumentList '--env-file=.env.local','scripts/worker.mjs' -NoNewWindow -PassThru
-try { Invoke-Step { npm start } } finally { Stop-Process -Id $worker.Id -Force -ErrorAction SilentlyContinue }
+try { Invoke-Step { npx next start -H 127.0.0.1 -p $Port } } finally { Stop-Process -Id $worker.Id -Force -ErrorAction SilentlyContinue }

@@ -14,6 +14,8 @@ export default async function UserShell({ user, title, msg, children }: { user: 
   if (can(user.role, "work.write")) nav.push({ label: "Discovery", href: "/discovery" });
   if (can(user.role, "users.manage")) nav.push({ label: "Admin: Users", href: "/admin/users" },
     { label: "Access Requests", href: "/admin/requests" }, { label: "Lifecycle Versions", href: "/admin/lifecycle" }, { label: "Dev mail", href: "/admin/mail" });
+  if (can(user.role, "integrations.manage")) nav.push({ label: "Orchestrators", href: "/admin/orchestrators" });
+  if (can(user.role, "settings.manage")) nav.push({ label: "Settings & export", href: "/admin/settings" });
   if (can(user.role, "audit.read")) nav.push({ label: "Audit history", href: "/audit" });
   const pending = can(user.role, "users.manage")
     ? (await db().query("SELECT id, name FROM access_request WHERE status='pending' ORDER BY id LIMIT 5")).rows : [];

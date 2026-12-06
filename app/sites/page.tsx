@@ -1,7 +1,7 @@
-import { readFile } from "node:fs/promises";
 import { addNode, saveAddress } from "@/app/actions-sites";
 import Diagram, { type Item } from "@/components/Diagram";
 import UserShell from "@/components/UserShell";
+import { getLogo } from "@/lib/settings";
 import { db } from "@/lib/db";
 import { guard, siteScope } from "@/lib/guard";
 import { can } from "@/lib/roles";
@@ -42,7 +42,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
 
   const site = node?.type === "site" && allowed.has(node.id) ? (node as Node & { address: string | null }) : null;
   const drawing = site ? (await db().query("SELECT data, updated_on::text AS date FROM site_diagram WHERE site_id=$1", [site.id])).rows[0] : null;
-  const logo = site ? `data:image/png;base64,${(await readFile("assets/logo.png").catch(() => Buffer.alloc(0))).toString("base64")}` : "";
+  const logo = site ? await getLogo() : "";
   const editable = can(user.role, "work.write");
   const models = site ? (await db().query("SELECT id, vendor, model, photo FROM device_model ORDER BY vendor, model")).rows : [];
 

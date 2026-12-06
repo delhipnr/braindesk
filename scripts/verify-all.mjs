@@ -1,11 +1,12 @@
 // Sections 04-11 through the UI in Edge, on a new database with labelled SAMPLE data. Run after a build.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import pg from "pg";
 import { insertAccount } from "../lib/accounts.mjs";
+import { startMock } from "./mock-orchestrator.mjs";
 
 const BASE = "http://127.0.0.1:3402";
 const id = Date.now().toString(36);
@@ -21,6 +22,7 @@ await db.connect();
 const password = () => randomBytes(18).toString("base64url");
 const adminPw = password();
 await insertAccount(db, { username: "sample_admin", name: "SAMPLE Admin", email: "admin@sample.test", password: adminPw, role: "administrator" });
+const workerOnce = () => new Promise((resolve, reject) => execFile(process.execPath, ["scripts/worker.mjs", "--once"], { env }, (e, out, err) => (e ? reject(new Error(err || e.message)) : resolve(out)))); // async: the mock orchestrator lives in this process
 const one = async (sql, args) => Object.values((await db.query(sql, args)).rows[0])[0];
 
 let server;
@@ -244,7 +246,7 @@ try {
 
   // 08A
   const reviews = () => one("SELECT count(*)::int FROM work_item WHERE source='lifecycle'");
-  node(["scripts/worker.mjs", "--once"]);
+  await workerOnce();
   assert.equal(await reviews(), 0);
   const twenty = Array.from({ length: 20 }, (_, i) => obs(`unk-${i}`, i % 2 ? "DEL2" : "LON1", "9.9-unknown"));
   await importRows(twenty);
@@ -261,7 +263,7 @@ try {
   const worker = spawn(process.execPath, ["scripts/worker.mjs"], { env, stdio: "ignore" });
   for (let i = 0; i < 50 && !(await reviews()); i++) await new Promise((r) => setTimeout(r, 200));
   worker.kill();
-  node(["scripts/worker.mjs", "--once"]);
+  await workerOnce();
   assert.equal(await reviews(), 1);
   console.log("PASS 08 no task Mar 9, one after restart Mar 11; 20 devices twice = one task; out-of-order kept");
 
@@ -454,6 +456,84 @@ or PIC/Port         ID                    (mbps)  ID  Interface
   await go(admin, "/");
   await see(admin, "Live · updated");
   await admin.screenshot({ path: "verify-output/home.png" });
+  // 14 root, logo upload, orchestrator profile, repeated fetch into inventory, export
+  const rootPw = password();
+  await insertAccount(db, { username: "sample_root", name: "SAMPLE Root", email: "root@sample.test", password: rootPw, role: "root" });
+  await go(admin, "/admin/users");
+  assert.equal(await admin.locator('form.inline select[name="role"] option[value="administrator"]').count(), 0, "an Administrator must not be able to add Administrators");
+  const rootPage = await open();
+  await signIn(rootPage, "sample_root", rootPw);
+  await see(rootPage, "SAMPLE Root · Root");
+  await go(rootPage, "/admin/users");
+  const adminPw2 = password();
+  await rootPage.getByLabel("Username", { exact: true }).fill("sample_admin2");
+  await rootPage.getByLabel("Name", { exact: true }).fill("SAMPLE Admin Two");
+  await rootPage.getByLabel("Email", { exact: true }).fill("admin2@sample.test");
+  await rootPage.getByLabel("Password", { exact: true }).fill(adminPw2);
+  await rootPage.locator('form.inline select[name="role"]').selectOption("administrator");
+  await click(rootPage, "Add user");
+  await see(rootPage, "User created.");
+  assert.equal(await one("SELECT role FROM \"user\" WHERE username='sample_admin2'"), "administrator");
+  const denied = await admin.evaluate(async () => (await fetch("/api/admin/users", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: "sneaky_admin", name: "x", email: "s@sample.test", password: "a-long-password-1", role: "administrator" }) })).status);
+  assert.equal(denied, 403);
+
+  await go(admin, "/admin/settings");
+  await admin.locator('input[name="logo"]').setInputFiles({ name: "any-company.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpmIQAAAABJRU5ErkJggg==", "base64") });
+  await click(admin, "Upload logo");
+  await see(admin, "Logo saved");
+  assert.match(await one("SELECT value FROM app_setting WHERE key='logo'"), /^data:image\/png;base64,/);
+  await admin.locator('input[name="logo"]').setInputFiles({ name: "evil.png", mimeType: "image/png", buffer: Buffer.from("not an image at all") });
+  await click(admin, "Upload logo");
+  await see(admin, "Use a PNG, JPG or WebP logo");
+
+  const orchUser = "sample_ro_user", orchPw = password();
+  const mock = await startMock({ username: orchUser, password: orchPw });
+  await go(admin, "/admin/orchestrators");
+  const orchForm = admin.getByRole("form", { name: "Add orchestrator profile" });
+  await orchForm.getByLabel("Profile name").fill("SAMPLE orchestrator");
+  await orchForm.getByLabel("Orchestrator address").fill(mock.url);
+  await orchForm.getByLabel("Username").fill(orchUser);
+  await orchForm.getByLabel("Password").fill(orchPw);
+  await click(admin, "Add profile");
+  await see(admin, "Profile added");
+  await admin.screenshot({ path: "verify-output/orchestrators.png" });
+  assert.ok(!(await one("SELECT password_enc FROM fetch_profile")).includes(orchPw), "password must be stored encrypted");
+  await workerOnce(); // the same code the running worker uses
+  assert.equal(await one("SELECT count(*)::int FROM device WHERE source='velocloud' AND site_id IS NULL"), 3);
+  assert.equal(await one("SELECT count(DISTINCT hostname)::int FROM device WHERE source='velocloud'"), 3, "same-name edges must both be kept");
+  assert.ok((await one("SELECT count(*)::int FROM device_address")) >= 6);
+  assert.equal(await one("SELECT last_status FROM fetch_profile"), "ok");
+  assert.match(await one("SELECT last_message FROM fetch_profile"), /3 edges read, 3 saved/);
+  mock.state.version = "6.5.0.1"; // the orchestrator changes; the next fetch must update, not duplicate
+  await db.query("UPDATE fetch_profile SET next_run=now()");
+  await workerOnce();
+  assert.equal(await one("SELECT count(*)::int FROM device WHERE source='velocloud'"), 3);
+  assert.equal(await one("SELECT count(*)::int FROM device WHERE source='velocloud' AND version='6.5.0.1'"), 3);
+  assert.equal(await one("SELECT count(*)::int FROM device_address WHERE device_id=(SELECT id FROM device WHERE serial='SAMPLE0003')"), 0);
+  await go(admin, "/inventory?site=none");
+  await see(admin, "SAMPLE-NY-02");
+  await see(admin, "Discovered edge");
+  await admin.getByText("addresses").first().click();
+  await see(admin, "203.0.113.11");
+  await admin.screenshot({ path: "verify-output/inventory-discovered.png" });
+  const bad = await startMock({ username: orchUser, password: "different-password" });
+  await db.query("UPDATE fetch_profile SET url=$1, next_run=now()", [bad.url]);
+  await workerOnce();
+  assert.equal(await one("SELECT last_status FROM fetch_profile"), "error");
+  assert.ok(!(await one("SELECT last_message FROM fetch_profile")).includes(orchPw));
+  assert.equal(await one("SELECT count(*)::int FROM device WHERE source='velocloud'"), 3, "a failed fetch must not remove records");
+  bad.stop(); mock.stop();
+
+  await go(admin, "/admin/settings");
+  const [json] = await Promise.all([admin.waitForEvent("download"), admin.getByRole("link", { name: "Download everything (JSON)" }).click()]);
+  const exported = await readFile(await json.path(), "utf8");
+  assert.ok(!exported.includes(orchPw) && !exported.includes("password_enc") && !exported.includes(adminPw));
+  const tables = JSON.parse(exported).tables;
+  assert.ok(tables.device.some((d) => d.hostname === "SAMPLE-NY-02") && tables.node && !tables.account && !tables.session);
+  const [csvFile] = await Promise.all([admin.waitForEvent("download"), admin.getByRole("link", { name: "Download inventory (CSV)" }).click()]);
+  assert.match(await readFile(await csvFile.path(), "utf8"), /SAMPLE-SG-01/);
+  console.log("PASS 14 root adds administrators, logo upload, orchestrator fetch into inventory, export");
   console.log("PASS 13 link direction, model photo, live home");
   console.log("PASS 12 sidebar add/rename, address, inventory, diagram, date, download");
 } finally {

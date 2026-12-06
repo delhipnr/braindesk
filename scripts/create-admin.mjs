@@ -1,4 +1,4 @@
-// First administrator, from this machine only. The password is typed hidden and never printed.
+// First administrator (or, with --root, the Root user), from this machine only. The password is typed hidden and never printed.
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import pg from "pg";
@@ -19,13 +19,15 @@ async function secret(q) {
   return value;
 }
 
+const role = process.argv.includes("--root") ? "root" : "administrator";
+const label = role === "root" ? "Root user" : "administrator";
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
 try {
-  const existing = await client.query(`SELECT 1 FROM "user" WHERE role = 'administrator' LIMIT 1`);
-  if (existing.rowCount) throw new Error("An administrator already exists. Add users from the Users page.");
+  const existing = await client.query(`SELECT 1 FROM "user" WHERE role = $1 LIMIT 1`, [role]);
+  if (existing.rowCount) throw new Error(`A ${label} already exists. Add users from the Users page.`);
   const account = {
-    role: "administrator",
+    role,
     username: await ask("Username: "),
     name: await ask("Full name: "),
     email: await ask("Email: "),
@@ -38,7 +40,7 @@ try {
   await insertAccount(client, account);
   await client.query("INSERT INTO audit_log (actor, action, detail) VALUES ('bootstrap','user.create',$1)", [account.username]);
   await client.query("COMMIT");
-  console.log(`Administrator ${account.username} created.`);
+  console.log(`${label} ${account.username} created.`);
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

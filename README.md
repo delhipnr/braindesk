@@ -1,86 +1,56 @@
 # BrainDesk
 
-Daily operations desk: sites, inventory, lifecycle, work queue and site diagrams. Next.js + PostgreSQL, runs locally on Windows.
+Daily operations desk: sites, inventory, lifecycle, work queue, site diagrams and VeloCloud discovered edges. Next.js + PostgreSQL + Python, runs locally on Windows.
 
-## Dusre computer par setup (Hinglish)
+## Ek command se install / update / start (Hinglish)
 
-### 1. Ye install karo
-- Git: https://git-scm.com/download/win
-- Node.js (26 par test hua hai): https://nodejs.org
-- PostgreSQL 18: https://www.postgresql.org/download/windows/ (install ke time jo `postgres` password rakho, wo yaad rakho)
+PowerShell kholo aur ye chalao. Git, Node.js, Python aur PostgreSQL na hon to `winget` se install ho jate hain.
 
-### 2. Private repo download karo
 ```powershell
-git clone https://github.com/delhipnr/braindesk.git C:\BrainDesk
-```
-Repo owner `delhipnr` hai. Pehli baar browser mein GitHub sign-in khulega; usi account se login karo jiska repo hai (ya jise collaborator banaya gaya hai).
-Bina Git: GitHub par repo kholo > Code > Download ZIP > `C:\BrainDesk` mein extract karo (is tareeke se `git pull` nahi chalega).
-
-### 3. Database setting file banao
-```powershell
-Set-Location C:\BrainDesk
-```
-```powershell
-Copy-Item .env.example .env.local
-```
-```powershell
-notepad .env.local
-```
-`DATABASE_URL` line mein apna user aur password likho: `postgresql://postgres:APNA_PASSWORD@localhost:5432/braindesk`
-Password mein `@ : / #` jaise characters hon to unhe URL-encode karo (`@` = `%40`).
-
-### 4. Install, database aur admin user
-```powershell
-npm ci
-```
-```powershell
-npm run migrate
-```
-```powershell
-npm run create-admin
+irm https://raw.githubusercontent.com/delhipnr/braindesk/main/install.ps1 | iex
 ```
 
-### 5. Chalao
+Ye script: code `C:\BrainDesk` mein laata hai (ya `git pull` se update karta hai), database `braindesk` banata hai, `.env.local` likhta hai, packages install karta hai, database update karta hai, pehli baar Administrator aur Root user puchta hai, aur app start kar deta hai. Address screen par chhapta hai (pehla khaali port, 3400 se shuru, sirf `127.0.0.1`). Dobara chalane se update + start hota hai; aapka data nahi chhua jata.
+
+Options (command se pehle set karo): `$env:BRAINDESK_DIR='D:\BrainDesk'` (folder), `$env:BRAINDESK_PGPASSWORD='...'` (password na puche), `$env:BRAINDESK_NOSTART='1'` (sirf setup).
+
+Sirf start karna ho:
 ```powershell
 powershell -ExecutionPolicy Bypass -File C:\BrainDesk\start.ps1
 ```
-Browser mein http://127.0.0.1:3400 kholo. Band karne ke liye `Ctrl+C`.
-App sirf usi computer par khulta hai (127.0.0.1), network par nahi.
 
-## Naya code lena
-```powershell
-git -C C:\BrainDesk pull
-```
-```powershell
-npm --prefix C:\BrainDesk ci
-```
-Phir `start.ps1` dobara chalao (migration apne aap lagti hai).
+## Users
+- **Root**: sab kuch kar sakta hai aur **sirf Root hi Administrator add / role change / password reset** kar sakta hai. Banane ke liye: `npm run create-root`.
+- **Administrator**: users (Administrator ke alawa), sites, settings, orchestrators.
+- Standard User, Auditor, Read Only: pehle jaisa.
 
-## Apna data bhi le jana (optional)
-GitHub par sirf code hai. Sites, users, inventory aur diagrams PostgreSQL mein hain. Steps 4 ki jagah ye karo.
+## Orchestrator se discovered edges (VeloCloud)
+1. Admin ya Root: menu **Orchestrators** > Add profile (naam, `https://...` address, read-only username, password, kitne minute baad dobara fetch).
+2. Worker `scripts/velocloud_fetch.py` (sirf Python standard library) chalata hai: login > edges ki list > har edge ka configuration stack (WAN, routed aur management IPs). Phir schedule par lagatar dobara fetch karta hai. **Fetch now** se turant.
+3. Edges **Inventory > Discovered profile (no site)** mein "Discovered edge" tag ke saath dikhte hain; "addresses" par click karke IPs dekho. Edge ko site mein "Move" kar sakte ho; agle fetch usi record ko update karte hain.
+4. Password database mein encrypted hai (key `BETTER_AUTH_SECRET` se), screen, logs ya export mein kabhi nahi aata. Naye computer par password dobara daalna padega.
+5. Kuch delete nahi hota: edge orchestrator se hat jaye to bhi record rehta hai (Seen time rukh jata hai). Account ko READ:ENTERPRISE_PROFILE ka haq na ho to addresses nahi aate; status mein likha aata hai.
 
-Purane computer par:
+## Logo aur export
+**Settings & export** page: koi bhi logo (PNG/JPG/WebP, 600 KB tak) upload karo; har site diagram ke kone mein chhapta hai. Wahin ek click mein poora data JSON (passwords ke bina) aur inventory CSV download hota hai.
+
+## Doosre computer par data le jana (optional)
+GitHub par sirf code hai. Poora data chahiye to purane computer par:
 ```powershell
 & 'C:\PostgreSQL\18\bin\pg_dump.exe' -U postgres -h localhost -Fc -f C:\braindesk.dump braindesk
 ```
-File ko pen drive se naye computer par le jao (GitHub par upload mat karo). Naye computer par:
+File pen drive se le jao (GitHub par upload mat karo). Naye computer par install command ke baad:
 ```powershell
-& 'C:\Program Files\PostgreSQL\18\bin\createdb.exe' -U postgres -h localhost braindesk
+& 'C:\PostgreSQL\18\bin\pg_restore.exe' -U postgres -h localhost -d braindesk --clean --if-exists C:\braindesk.dump
 ```
-```powershell
-& 'C:\Program Files\PostgreSQL\18\bin\pg_restore.exe' -U postgres -h localhost -d braindesk C:\braindesk.dump
-```
-PostgreSQL kahin aur install ho to `bin` ka path badal lo.
+PostgreSQL ka `bin` path alag ho to badal lo. Restore ke baad orchestrator passwords dobara daalo.
 
 ## Diagram hover data
-Shape chuno > Command chuno > output paste karo > Attach output > Save diagram. Hover par visual dikhta hai. Data live nahi hai; app kisi device se connect nahi karta.
-Supported visuals: `show virtual-chassis`, `show virtual-chassis vc-port`, `show switch`, `show interfaces terse`, `show interfaces status`, aur `Name: value` lines.
-
-## Diagram logo (optional)
-Apni logo file `assets/logo.png` naam se rakho; diagram ke kone mein chhapegi. Ye folder GitHub par nahi jata.
+Shape chuno > Command chuno > output paste karo > Attach output > Save diagram. Hover par visual dikhta hai. Data live nahi hai; app kisi device se connect nahi karta. Supported: `show virtual-chassis`, `show virtual-chassis vc-port`, `show switch`, `show interfaces terse`, `show interfaces status`, aur `Name: value` lines.
 
 ## Checks
 Microsoft Edge chahiye. Build ke baad:
 ```powershell
 npm run verify:all
 ```
+Isme ek nakli (SAMPLE) orchestrator `scripts/mock-orchestrator.mjs` bhi chalta hai; asli orchestrator se kuch nahi judta.

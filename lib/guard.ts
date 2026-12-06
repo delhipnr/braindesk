@@ -2,7 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { audit, currentUser, type User } from "./access";
 import { db } from "./db";
-import { can, type Action } from "./roles";
+import { can, isPrivileged, type Action } from "./roles";
 
 // Pages and server actions: signed in, and allowed. Server actions are origin-checked by Next.js.
 export async function guard(action?: Action): Promise<User> {
@@ -23,7 +23,7 @@ export async function siteScope(user: User): Promise<Set<number>> {
        UNION SELECT n.id FROM node n JOIN mine m ON n.parent_id = m.id)
      SELECT id FROM node WHERE type = 'site' AND (NOT $2 OR NOT EXISTS (SELECT 1 FROM user_scope WHERE user_id = $1)
        OR id IN (SELECT id FROM mine))`,
-    [user.id, user.role !== "administrator"]);
+    [user.id, !isPrivileged(user.role)]);
   return new Set(result.rows.map((r) => r.id));
 }
 

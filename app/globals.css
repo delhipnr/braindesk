@@ -171,3 +171,5 @@ textarea { background: var(--bg); color: var(--text); border: 1px solid var(--li
 @keyframes beat { 0% { box-shadow: 0 0 0 0 #2a9d5c99; } 100% { box-shadow: 0 0 0 9px #2a9d5c00; } }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .flow, .beat, .tiles a, .feed li { animation: none; } }
+.btn { display: inline-block; padding: 7px 14px; background: var(--accent); color: #06101f; border-radius: 4px; font-weight: 600; text-decoration: none; margin-right: 8px; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 10px; background: var(--accent); color: #06101f; font-size: 11px; font-weight: 700; }

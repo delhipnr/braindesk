@@ -13,7 +13,9 @@
     "verify:03": "node scripts/verify-03.mjs",
     "verify:all": "node --env-file=.env.local scripts/verify-all.mjs",
     "worker": "node --env-file=.env.local scripts/worker.mjs",
-    "create-admin": "node --env-file=.env.local scripts/create-admin.mjs"
+    "create-admin": "node --env-file=.env.local scripts/create-admin.mjs",
+    "create-root": "node --env-file=.env.local scripts/create-admin.mjs --root",
+    "fetch:once": "node --env-file=.env.local scripts/worker.mjs --once"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",

@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { audit, fail, requireApi } from "@/lib/access";
 import { checkAccount, insertAccount } from "@/lib/accounts.mjs";
-import { ROLES } from "@/lib/roles";
+import { can, ROLES, isPrivileged } from "@/lib/roles";
 
 export async function GET(request: Request) {
   const admin = await requireApi(request, "users.manage");
@@ -16,6 +16,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) ?? {};
   const problem = checkAccount(body) ?? (Object.hasOwn(ROLES, body.role) ? null : "Choose a role");
   if (problem) return fail(400, problem);
+  if (isPrivileged(body.role) && !can(admin.role, "admins.manage")) return fail(403, "Only the Root user can add Administrators");
   const client = await db().connect();
   try {
     await client.query("BEGIN");
@@ -40,6 +41,11 @@ export async function PATCH(request: Request) {
   const client = await db().connect();
   try {
     await client.query("BEGIN");
+    const before = (await client.query(`SELECT role FROM "user" WHERE id = $1`, [id])).rows[0]?.role;
+    if ((isPrivileged(role) || isPrivileged(before ?? "")) && !can(admin.role, "admins.manage")) {
+      await client.query("ROLLBACK");
+      return fail(403, "Only the Root user can change Administrators");
+    }
     // Lock the administrators so two changes cannot remove the last one.
     const admins = await client.query(`SELECT id FROM "user" WHERE role = 'administrator' FOR UPDATE`);
     if (role !== "administrator" && admins.rows.length === 1 && admins.rows[0].id === id) {

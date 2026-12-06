@@ -3,15 +3,16 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { resetPassword, setScope } from "@/app/actions-admin";
-import { ROLES } from "@/lib/roles";
+import { isPrivileged, ROLES } from "@/lib/roles";
 
 type Row = { id: string; username: string; name: string; email: string; role: string };
 
-const options = Object.entries(ROLES).map(([value, label]) => <option key={value} value={value}>{label}</option>);
+const options = (isRoot: boolean) => Object.entries(ROLES).filter(([value]) => isRoot || !isPrivileged(value))
+  .map(([value, label]) => <option key={value} value={value}>{label}</option>);
 
 type Node = { id: number; name: string; type: string };
 
-export default function UsersAdmin({ users, nodes }: { users: (Row & { scope: number | null })[]; nodes: Node[] }) {
+export default function UsersAdmin({ users, nodes, isRoot }: { users: (Row & { scope: number | null })[]; nodes: Node[]; isRoot: boolean }) {
   const router = useRouter();
   const [message, setMessage] = useState("");
 
@@ -40,8 +41,10 @@ export default function UsersAdmin({ users, nodes }: { users: (Row & { scope: nu
             <tr key={u.id}>
               <td>{u.username}</td><td>{u.name}</td><td>{u.email}</td>
               <td>
-                <select aria-label={`Role for ${u.username}`} value={u.role}
-                  onChange={(e) => call("PATCH", { id: u.id, role: e.target.value }, "Role changed.")}>{options}</select>
+                {isRoot || !isPrivileged(u.role) ? (
+                  <select aria-label={`Role for ${u.username}`} value={u.role}
+                    onChange={(e) => call("PATCH", { id: u.id, role: e.target.value }, "Role changed.")}>{options(isRoot)}</select>
+                ) : ROLES[u.role as keyof typeof ROLES]}
               </td>
               <td>
                 <form action={setScope}><input type="hidden" name="id" value={u.id} />
@@ -51,9 +54,9 @@ export default function UsersAdmin({ users, nodes }: { users: (Row & { scope: nu
                   </select></form>
               </td>
               <td>
-                <form action={resetPassword} className="inline"><input type="hidden" name="id" value={u.id} />
+                {isRoot || !isPrivileged(u.role) ? <form action={resetPassword} className="inline"><input type="hidden" name="id" value={u.id} />
                   <input name="password" type="password" required minLength={12} placeholder="Temporary password" aria-label={`Temporary password for ${u.username}`} autoComplete="new-password" />
-                  <button>Reset</button></form>
+                  <button>Reset</button></form> : "Root only"}
               </td>
             </tr>
           ))}
@@ -65,7 +68,7 @@ export default function UsersAdmin({ users, nodes }: { users: (Row & { scope: nu
         <label>Name <input name="name" required autoComplete="off" /></label>
         <label>Email <input name="email" type="email" required autoComplete="off" /></label>
         <label>Password <input name="password" type="password" required minLength={12} autoComplete="new-password" /></label>
-        <label>Role <select name="role" defaultValue="readonly">{options}</select></label>
+        <label>Role <select name="role" defaultValue="readonly">{options(isRoot)}</select></label>
         <button type="submit">Add user</button>
       </form>
     </section>

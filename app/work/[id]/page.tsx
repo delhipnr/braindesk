@@ -30,7 +30,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const item = items.find((i) => i.id === id);
   if (!item) notFound();
   const write = can(user.role, "work.write");
-  const users = (await db().query(`SELECT id, name FROM "user" WHERE role IN ('administrator','standard') ORDER BY name`)).rows;
+  const users = (await db().query(`SELECT id, name FROM "user" WHERE role IN ('root','administrator','standard') ORDER BY name`)).rows;
   const fields = (await db().query("SELECT * FROM custom_field WHERE NOT hidden ORDER BY label")).rows;
   const history = (await db().query("SELECT * FROM work_history WHERE item_id=$1 ORDER BY id", [id])).rows;
   const evidence = (await db().query("SELECT * FROM work_evidence WHERE item_id=$1 ORDER BY id", [id])).rows;

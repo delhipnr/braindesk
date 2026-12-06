@@ -1,8 +1,9 @@
 // Scheduled checks, independent of any browser. `--once` runs a single pass.
 import pg from "pg";
+import { runDueProfiles } from "../lib/orch.mjs";
 import { evaluateMilestones, refreshDiscoveryTasks, today } from "../lib/rules.mjs";
 
-const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
 pool.on("error", (e) => console.error(e.message));
 async function pass() {
   try {
@@ -13,6 +14,13 @@ async function pass() {
     console.error("Worker pass failed:", error.message);
   }
 }
+let fetching = false;
+async function fetchPass() { // orchestrator profiles, on their own timer so a long fetch never blocks the checks above
+  if (fetching) return;
+  fetching = true;
+  try { await runDueProfiles(pool); } catch (error) { console.error("Fetch pass failed:", error.message); } finally { fetching = false; }
+}
+await pool.query("UPDATE fetch_profile SET running=false").catch(() => {}); // nothing survives a restart
 await pass();
-if (process.argv.includes("--once")) await pool.end();
-else setInterval(pass, 60_000);
+if (process.argv.includes("--once")) { await fetchPass(); await pool.end(); }
+else { setInterval(pass, 60_000); setInterval(fetchPass, 10_000); fetchPass(); }

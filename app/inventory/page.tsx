@@ -18,6 +18,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
     (d.site_id === null || allowed.has(d.site_id)) && (!q.type || d.category === q.type) &&
     (!q.site || (q.site === "none" ? d.site_id === null : d.site_id === Number(q.site))));
   const write = can(user.role, "work.write");
+  const found = items.filter((d) => d.source);
+  const faces = found.length ? (await db().query("SELECT * FROM device_address WHERE device_id = ANY($1) ORDER BY device_id, role, interface", [found.map((d) => d.id)])).rows : [];
+  const lastFetch = (await db().query("SELECT max(last_run) AS at, count(*) FILTER (WHERE enabled) AS on FROM fetch_profile")).rows[0];
   const options = sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>);
   const types = CATEGORIES.map((c) => <option key={c}>{c}</option>);
 
@@ -38,12 +41,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
         <label>Show type <select name="type" defaultValue={q.type ?? ""}><option value="">All</option>{types}</select></label>
         <button>Filter</button>
       </form>
+      <p className="note">Discovered edges: {found.length}{lastFetch.at ? ` · last fetch ${new Date(lastFetch.at).toLocaleString()}` : ""}.{" "}
+        <a href="/api/export?what=inventory" download>Download CSV</a>{can(user.role, "integrations.manage") && <> · <a href="/admin/orchestrators">Orchestrator profiles</a></>}</p>
       {items.length === 0 ? <p>No inventory items.</p> : (
         <table>
-          <thead><tr><th>Type</th><th>Name</th><th>Vendor / model</th><th>Serial</th><th>IP</th><th>OS / version</th><th>Site</th></tr></thead>
+          <thead><tr><th>Type</th><th>Name</th><th>Vendor / model</th><th>Serial</th><th>IP</th><th>OS / version</th><th>Discovered data</th><th>Site</th></tr></thead>
           <tbody>{items.map((d) => (
             <tr key={d.id}>
               <td>{d.category}</td><td>{d.hostname}</td><td>{d.vendor} {d.model}</td><td>{d.serial}</td><td>{d.ip}</td><td>{d.os} {d.version}</td>
+              <td>{d.source ? (() => { const mine = faces.filter((f) => f.device_id === d.id); return (<>
+                <span className="badge">Discovered edge</span> {d.extra?.state}<br /><small>Seen {d.last_seen ? new Date(d.last_seen).toLocaleString() : "?"}{d.extra?.last_contact ? ` · contact ${new Date(d.extra.last_contact).toLocaleString()}` : ""}</small>
+                {mine.length > 0 && <details><summary>{mine.length} addresses</summary><table><tbody>{mine.map((f, i) => (
+                  <tr key={i}><td>{f.role}</td><td>{f.interface}</td><td>{f.ip}{f.netmask ? ` / ${f.netmask}` : ""}</td><td>{f.gateway}</td><td>{f.wan_name}</td></tr>))}</tbody></table></details>}</>); })() : ""}</td>
               <td>{write ? (
                 <form className="inline" action={saveDevice}><input type="hidden" name="id" value={d.id} />
                   <select name="site" key={d.site_id} aria-label={`Site for ${d.hostname}`} defaultValue={d.site_id ?? ""}><option value="">Discovered profile</option>{options}</select>
