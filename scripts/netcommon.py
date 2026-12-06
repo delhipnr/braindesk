@@ -108,7 +108,12 @@ class Http:
         self.base = base.rstrip("/")
         self.headers = {"Accept": "application/json", **(headers or {})}
         self.jar = http.cookiejar.CookieJar()
-        context = ssl.create_default_context(cafile=ca_file) if ca_file else ssl.create_default_context()
+        context = ssl.create_default_context()  # the system store stays; a given CA file is added to it, not used instead of it
+        if ca_file:
+            try:
+                context.load_verify_locations(cafile=ca_file)
+            except (OSError, ssl.SSLError) as error:
+                dbg(f"CA file {ca_file!r} could not be loaded ({type(error).__name__}); using the system certificates only")
         if not verify:
             context.check_hostname = False
             context.verify_mode = ssl.CERT_NONE
@@ -138,7 +143,7 @@ class Http:
             dbg(f"  <- HTTP {error.code} for {path} in {time.time() - started:.1f}s; server said: {detail}")
             return error.code, None, detail
         except (urllib.error.URLError, TimeoutError, OSError) as error:
-            dbg(f"  <- no answer for {path}: {type(error).__name__}")
+            dbg(f"  <- no answer for {path}: {type(error).__name__}: {str(getattr(error, 'reason', error))[:200]}")
             return 0, None, type(error).__name__
         except ValueError:
             dbg(f"  <- answer for {path} was not JSON")
